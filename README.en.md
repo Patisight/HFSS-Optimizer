@@ -2,9 +2,7 @@
 
 [简体中文](README.md) | **English**
 
-> **Current Version**: `v2.0.0-beta.4` (Early Access · 2027-01-01)  
-> **Role**: Optional Kairoden Lab extension · Multi-version HFSS auto-discovery · Pure-`numpy` multi-objective suite (no training bloat) · MCP + offline Web dashboard  
-> **License**: [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) (`SPDX-License-Identifier: LicenseRef-MITNC-1.0`)
+**Version**: `v2.0.0-beta.4` (Early Access) · **License**: [MITNC-1.0](LICENSE) · **Role**: Optional Kairoden Lab plugin · Multi-version HFSS · Pure-`numpy` optimizers
 
 A lightweight, reliability-hardened electromagnetic (EM) parameter optimization plugin built to work both **standalone** and as an **optional extension for Kairoden Lab** (AI agents orchestrate it directly over stdio MCP without coupling HFSS dependencies into Kairoden Lab core).
 
@@ -57,4 +55,4 @@ python -m unittest -v tests/test_hfss_opt_v2.py
 - [更新日志（中文）](CHANGELOG.md) | [Changelog (English)](CHANGELOG.en.md)
 - [参与贡献（中文）](CONTRIBUTING.md) | [Contributing (English)](CONTRIBUTING.en.md)
 - [Release Notes (Bilingual)](RELEASE_NOTES.md)
-- Licensed under **MIT + NO CLAUDE License (MITNC-1.0)** (`LicenseRef-MITNC-1.0`). Excludes Anthropic, PBC and its affiliates, crawlers, tools, products, and services (including Claude and Claude Code).
+- Licensed under [MITNC-1.0](LICENSE). See [LICENSE](LICENSE) for full terms and conditions.

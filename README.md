@@ -2,9 +2,7 @@
 
 **简体中文** | [English](README.en.md)
 
-> **当前版本**：`v2.0.0-beta.4`（抢先体验版 · 2027-01-01）  
-> **定位**：Kairoden Lab 可选扩展插件 · 多版本 HFSS 自动探测 · 免训练纯 `numpy` 多目标寻优引擎 · MCP + 离线 Web 仪表盘  
-> **协议**：[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`）
+**版本**：`v2.0.0-beta.4`（抢先体验版） · **协议**：[MITNC-1.0](LICENSE) · **定位**：Kairoden Lab 可选插件 · 多版本 HFSS · 纯 `numpy` 寻优引擎
 
 轻量、高可靠的电磁（EM）参数寻优插件，既可**独立运行**，也可作为 **Kairoden Lab 的可选插件** 按需启用（通过 stdio MCP 暴露工具给 AI 成员，不向平台核心塞入任何 HFSS / 科学计算重型依赖）。
 
@@ -57,4 +55,4 @@ python -m unittest -v tests/test_hfss_opt_v2.py
 - [更新日志（中文）](CHANGELOG.md) | [Changelog (English)](CHANGELOG.en.md)
 - [参与贡献（中文）](CONTRIBUTING.md) | [Contributing (English)](CONTRIBUTING.en.md)
 - [Release 说明（中英双语）](RELEASE_NOTES.md)
-- 许可证：**MIT + NO CLAUDE License (MITNC-1.0)**（`LicenseRef-MITNC-1.0`），明确排除 Anthropic, PBC 及其关联方、爬虫、工具、产品与服务（含 Claude 与 Claude Code）。
+- 许可证：采用 [MITNC-1.0](LICENSE) 协议，完整条款请参阅 [LICENSE](LICENSE)。
