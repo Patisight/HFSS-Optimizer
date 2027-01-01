@@ -1,11 +1,11 @@
-# HFSS-Optimizer v2.0.0-beta.1
+# HFSS-Optimizer v2.0.0-beta.2
 
 > **Kairoden Lab Optional Plugin** · Multi-Version HFSS Auto-Discovery · Zero-Training Pure-NumPy Optimization Suite · MCP + Offline Web Dashboard  
 > **License**: [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) (`SPDX-License-Identifier: LicenseRef-MITNC-1.0`)
 
 A lightweight, reliability-hardened electromagnetic (EM) parameter optimization plugin built to work both **standalone** and as an **optional extension for Kairoden Lab** (AI agents orchestrate it directly over stdio MCP without coupling HFSS dependencies into Kairoden Lab core).
 
-## What's New in `v2.0.0-beta.1`
+## What's New in `v2.0.0-beta.2`
 
 1. **Multi-Version HFSS Auto-Discovery & 3-Tier Backend (`hfss_opt/hfss_backend.py`)**:
    - Auto-detects Ansys Electronics Desktop installations (`2019R1 → 2026R2`) via `HFSS_EXE_PATH`, `ANSYSEM_ROOT*`, `PATH`, Windows Registry, and standard OS paths.

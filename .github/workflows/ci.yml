@@ -55,5 +55,6 @@ jobs:
         with:
           name: ${{ steps.meta.outputs.title }}
           prerelease: ${{ steps.meta.outputs.is_pre == 'true' }}
+          body_path: RELEASE_NOTES.md
           files: hfss-optimizer-*.zip
           generate_release_notes: true

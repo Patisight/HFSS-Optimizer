@@ -1,15 +1,13 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+## v2.0.0-beta.2 · 2027-01-01 (Early Access)
+- Removed all obsolete v1 files (`algorithms/`, `core/`, `config/`, `docs/`, `gui/`, `gui.py`, `gui_pyqt6.py`, `run.py`, `run_dual_line.py`, `tools/`, `utils/`, `user_config.json*`, legacy tests/scripts) for a clean v2 repository tree.
+- Added `RELEASE_NOTES.md`, clean cross-platform `start.bat` / `start.sh`, and updated `CONTRIBUTING.md`.
+- Updated GitHub Actions `CI & Release` workflow to attach `RELEASE_NOTES.md` and publish `Pre-release` archives automatically on `v*` tags.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
-## [1.0.0] - 2026-04-10
-### Added
-- 初始版本正式发布
-- 支持多种优化算法：NSGA2、MOPSO、Multi-Objective Bayesian Optimization、代理模型辅助优化等
-- PyQt6 现代化图形界面，支持参数配置、实时日志、进度展示
-- 统一配置管理系统，支持用户自定义配置文件
-- 优化结果可视化与导出功能
-- 一键环境配置工具
+## v2.0.0-beta.1 · 2027-01-01 (Early Access)
+- Rebuilt core as `hfss_opt/` with zero-crash multi-version HFSS auto-discovery (`2019R1 → 2026R2`) and 3-tier backends (`pyaedt`, `com_script`, `mock_benchmark`).
+- Added zero-launch `.aedt` text parser (`hfss_opt/aedt_parser.py`).
+- Implemented 5 pure-`numpy` optimizers (`MOPSO`, `NSGA-II`, `MOEA/D`, `CMA-ES`, `DE`) + explainable Smart Algorithm Selector (`hfss_opt/algorithms/smart_selector.py`).
+- Replaced all `eval()` calls with AST-whitelisted evaluator (`hfss_opt/safe_expr.py`).
+- Added Kairoden Lab plugin manifest (`kairoden_plugin.json`), 10-tool stdio MCP server (`mcp_plugin.py`), stdlib HTTP server (`server.py`), offline SVG dashboard (`web/index.html`), and `MITNC-1.0` license.
