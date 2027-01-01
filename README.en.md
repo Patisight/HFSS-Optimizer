@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | **English**
 
-> **Current Version**: `v2.0.0-beta.3` (Early Access · 2027-01-01)  
+> **Current Version**: `v2.0.0-beta.4` (Early Access · 2027-01-01)  
 > **Role**: Optional Kairoden Lab extension · Multi-version HFSS auto-discovery · Pure-`numpy` multi-objective suite (no training bloat) · MCP + offline Web dashboard  
 > **License**: [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) (`SPDX-License-Identifier: LicenseRef-MITNC-1.0`)
 
@@ -15,7 +15,8 @@ A lightweight, reliability-hardened electromagnetic (EM) parameter optimization 
 1. **Multi-Version HFSS Auto-Discovery & 3-Tier Backend (`hfss_opt/hfss_backend.py`)**:
    - Auto-detects Ansys Electronics Desktop installations (`2019R1 → 2026R2`) via `HFSS_EXE_PATH`, `ANSYSEM_ROOT*`, `PATH`, Windows Registry, and standard OS paths.
    - Zero import-time crashes with lazy backend loading: **`pyaedt`** (`ansys.aedt.core` ≥ 0.18 or legacy `pyaedt`), **`com_script`** (`ansysedt.exe -ng -RunScriptAndExit`, works **without** PyAEDT!), or **`mock_benchmark`** (instant offline EM proxy & ZDT benchmarks).
-   - Embeds HFSS 2023.1+ gRPC safeguards: immediate `save_project()` after `analyze()` and report-export row verification.
+   - Strict scientific credibility guards: explicit `.aedt` projects never silently fall back to `mock_benchmark`; default read-only project copies (`remove_lock=False` + cross-process locks); strict checks on `analyze()`/`save_project()`, stale CSVs, CSV frequency units, empty bands, and explicit `max/min/mean` aggregation.
+   - Detached background worker (`hfss_opt/worker.py`), atomic `state.json`/`meta.json`, and caller/reviewer scoping stored under `HFSS_OPT_HOME` (`runs/` & `locks/`).
 2. **Zero-Launch `.aedt` Project Inspector (`hfss_opt/aedt_parser.py`)**:
    - Extracts AEDT version, designs, setups, sweeps, ports, and design variables/units in ~5 ms without launching HFSS.
 3. **5 Built-In Pure-`numpy` Optimizers + Smart Algorithm Selector (`hfss_opt/algorithms/`)**:

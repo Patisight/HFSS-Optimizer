@@ -7,11 +7,11 @@ under single-objective or weighted multi-objective formulations.
 from __future__ import annotations
 
 import math
-from typing import Callable
+from typing import Any, Callable
 
 import numpy as np
 
-from .base import BaseOptimizer, ProgressCallback
+from .base import BaseOptimizer, BudgetExhausted, ProgressCallback
 
 
 class CMAESOptimizer(BaseOptimizer):
@@ -55,7 +55,10 @@ class CMAESOptimizer(BaseOptimizer):
                 raw_x = mean + sigma * y
                 x_clip = np.clip(raw_x, 0.0, 1.0)
                 box_pen = float(np.sum((raw_x - x_clip) ** 2))
-                fv, v, _ = self.evaluate_point(x_clip, eval_fn, f"gen_{gen}", callback)
+                try:
+                    fv, v, _ = self.evaluate_point(x_clip, eval_fn, f"gen_{gen}", callback)
+                except BudgetExhausted:
+                    return self.extract_pareto()
                 sc = self.scalarize(fv, v) + 50.0 * box_pen
                 cand_x.append(x_clip)
                 cand_z.append(arz[k])

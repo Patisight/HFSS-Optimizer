@@ -2,7 +2,7 @@
 
 **简体中文** | [English](README.en.md)
 
-> **当前版本**：`v2.0.0-beta.3`（抢先体验版 · 2027-01-01）  
+> **当前版本**：`v2.0.0-beta.4`（抢先体验版 · 2027-01-01）  
 > **定位**：Kairoden Lab 可选扩展插件 · 多版本 HFSS 自动探测 · 免训练纯 `numpy` 多目标寻优引擎 · MCP + 离线 Web 仪表盘  
 > **协议**：[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`）
 
@@ -15,7 +15,8 @@
 1. **多版本 HFSS 自动探测与三层驱动**（`hfss_opt/hfss_backend.py`）：
    - 自动扫描 `2019R1 → 2026R2` 的 Ansys Electronics Desktop 安装（环境变量 `HFSS_EXE_PATH`、`ANSYSEM_ROOT*`、`PATH`、Windows 注册表与常见安装目录）。
    - 零导入崩溃、按需懒加载：**`pyaedt`**（兼容 `ansys.aedt.core` ≥ 0.18 与旧版 `pyaedt`）、**`com_script`**（`ansysedt.exe -ng -RunScriptAndExit`，**免装 PyAEDT 也可联动**）、**`mock_benchmark`**（免许可证离线演练与基准测试）。
-   - 内置 HFSS 2023.1+ gRPC 避坑保护：求解后立即 `save_project()`，并以真实导出的报告 CSV 数据行校验求解结果。
+   - 严格区分真实与模拟：指定 `hfss.project_path` 时禁止静默回退 `mock_benchmark`；默认复制 `.aedt` 到独立运行目录（`remove_lock=False` + 跨进程锁）保护原工程只读；严格拦截失败 `analyze()`/`save_project()`、陈旧导出、缺少频率单位与空频段，并强制显式指定 `max/min/mean`。
+   - 运行产物与跨会话状态存放在独立用户目录（`HFSS_OPT_HOME` 或系统标准用户目录 `runs/` 与 `locks/`），支持独立后台子进程（`hfss_opt/worker.py`）、作用域与盲审隔离。
 2. **免启动 `.aedt` 工程解析器**（`hfss_opt/aedt_parser.py`）：
    - ~5 ms 直读工程版本、设计名、Setup、Sweep、端口与变量/单位，无需启动 HFSS 桌面。
 3. **5 大纯 `numpy` 寻优算法 + 智能算法选择**（`hfss_opt/algorithms/`）：

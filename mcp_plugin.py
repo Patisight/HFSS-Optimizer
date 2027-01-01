@@ -73,7 +73,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "hfss_validate_config",
-        "description": "Validate optimization variables, bounds, objectives, and budget before starting a run.",
+        "description": "Validate optimization variables, bounds, objectives, aggregation modes, and budget before starting a run.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -89,33 +89,47 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "hfss_start_optimization",
-        "description": "Start an optimization run (algorithm='auto' uses smart selection; backend='mock_benchmark' runs offline without HFSS).",
+        "description": "Start an optimization run (algorithm='auto' uses smart selection; explicit .aedt projects never silently fall back to mock_benchmark). Async wait=False runs survive MCP session exits.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "config": {"type": "object"},
                 "wait": {"type": "boolean", "default": False, "description": "Wait for fast mock benchmarks to complete."},
+                "project_id": {"type": "string", "description": "Optional project scope override."},
+                "owner_member": {"type": "string", "description": "Optional owner member scope override."},
+                "task_id": {"type": "string", "description": "Optional task ID tag."},
+                "share_with": {"type": "array", "items": {"type": "string"}, "description": "Optional list of member IDs or '*' allowed to inspect this run."},
             },
             "required": ["config"],
         },
     },
     {
         "name": "hfss_get_status",
-        "description": "Check live status, progress, elapsed time, and Pareto preview of the current/last optimization run.",
-        "inputSchema": {"type": "object", "properties": {}},
-    },
-    {
-        "name": "hfss_stop_optimization",
-        "description": "Cooperatively stop the currently running optimization job.",
-        "inputSchema": {"type": "object", "properties": {}},
-    },
-    {
-        "name": "hfss_get_results",
-        "description": "Fetch Pareto front, recommended knee-point solution, Markdown report, or list recent runs.",
+        "description": "Check live status, progress, data_source, elapsed time, and Pareto preview of a run (persisted across MCP sessions).",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "run_id": {"type": "string", "description": "Optional run ID; omit for latest run."},
+                "run_id": {"type": "string", "description": "Optional run ID; omit for latest run in caller scope."},
+            },
+        },
+    },
+    {
+        "name": "hfss_stop_optimization",
+        "description": "Cooperatively stop an active optimization job (cross-session via stop.flag).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "run_id": {"type": "string", "description": "Optional run ID; omit for active run in caller scope."},
+            },
+        },
+    },
+    {
+        "name": "hfss_get_results",
+        "description": "Fetch Pareto front, recommended knee-point solution, Markdown report (with mock/real data_source label), or list recent scoped runs.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "run_id": {"type": "string", "description": "Optional run ID; omit for latest run in caller scope."},
                 "list_history": {"type": "boolean", "default": False},
             },
         },
@@ -123,7 +137,16 @@ TOOLS: list[dict[str, Any]] = [
 ]
 
 
+def _extract_scope(args: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k in ("project_id", "owner_member", "task_id", "room_type", "share_with"):
+        if args.get(k) not in (None, ""):
+            out[k] = args[k]
+    return out
+
+
 def _dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
+    scope = _extract_scope(args)
     if name == "hfss_probe_env":
         return probe_environment(str(args.get("custom_exe") or ""))
     if name == "hfss_inspect_project":
@@ -138,17 +161,18 @@ def _dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name == "hfss_list_templates":
         return {"ok": True, "templates": list_templates()}
     if name == "hfss_start_optimization":
-        return {"ok": True, **MANAGER.start(dict(args.get("config") or {}), wait=bool(args.get("wait", False)))}
+        return {"ok": True, **MANAGER.start(dict(args.get("config") or {}), wait=bool(args.get("wait", False)), scope=scope or None)}
     if name == "hfss_get_status":
-        st = MANAGER.get_status()
-        st["recent_evals"] = st["recent_evals"][-25:]
-        return {"ok": True, **st}
+        st = MANAGER.get_status(run_id=str(args.get("run_id") or ""), scope=scope or None)
+        if isinstance(st.get("recent_evals"), list):
+            st["recent_evals"] = st["recent_evals"][-25:]
+        return {"ok": st.get("status") not in ("forbidden",), **st}
     if name == "hfss_stop_optimization":
-        return MANAGER.stop()
+        return MANAGER.stop(run_id=str(args.get("run_id") or ""), scope=scope or None)
     if name == "hfss_get_results":
         if args.get("list_history"):
-            return {"ok": True, "runs": MANAGER.list_runs(limit=25)}
-        return MANAGER.get_run_results(str(args.get("run_id") or ""))
+            return {"ok": True, "runs": MANAGER.list_runs(limit=25, scope=scope or None)}
+        return MANAGER.get_run_results(str(args.get("run_id") or ""), scope=scope or None)
     raise ValueError(f"Unknown tool: {name}")
 
 

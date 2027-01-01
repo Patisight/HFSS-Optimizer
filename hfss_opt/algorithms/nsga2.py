@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Callable
+from typing import Any, Callable
 
 import numpy as np
 
 from .base import (
     BaseOptimizer,
+    BudgetExhausted,
     ProgressCallback,
     crowding_distance,
     dominates,
@@ -33,14 +34,17 @@ class NSGA2Optimizer(BaseOptimizer):
         viols = np.zeros(n_pop, dtype=float)
 
         valid_n = 0
-        for i in range(n_pop):
-            if self.is_stopped():
-                break
-            f, v, _ = self.evaluate_point(pop[i], eval_fn, "init", callback)
-            objs[i], viols[i] = f, v
-            valid_n += 1
+        try:
+            for i in range(n_pop):
+                if self.is_stopped() or self.eval_count >= self.total_budget:
+                    break
+                f, v, _ = self.evaluate_point(pop[i], eval_fn, "init", callback)
+                objs[i], viols[i] = f, v
+                valid_n += 1
+        except BudgetExhausted:
+            return self.extract_pareto()
         pop, objs, viols = pop[:valid_n], objs[:valid_n], viols[:valid_n]
-        if valid_n < 2:
+        if valid_n < 2 or self.eval_count >= self.total_budget:
             return self.extract_pareto()
 
         def _tournament() -> np.ndarray:
@@ -65,9 +69,12 @@ class NSGA2Optimizer(BaseOptimizer):
             c_viols: list[float] = []
             evaled: list[np.ndarray] = []
             for ch in children:
-                if self.is_stopped():
+                if self.is_stopped() or self.eval_count >= self.total_budget:
                     break
-                f, v, _ = self.evaluate_point(ch, eval_fn, f"gen_{gen}", callback)
+                try:
+                    f, v, _ = self.evaluate_point(ch, eval_fn, f"gen_{gen}", callback)
+                except BudgetExhausted:
+                    break
                 evaled.append(ch)
                 c_objs.append(f)
                 c_viols.append(v)

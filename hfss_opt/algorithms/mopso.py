@@ -6,7 +6,7 @@ from typing import Any, Callable
 
 import numpy as np
 
-from .base import BaseOptimizer, ProgressCallback, crowding_distance, dominates, fast_non_dominated_sort, lhs_sample, polynomial_mutation
+from .base import BaseOptimizer, BudgetExhausted, ProgressCallback, crowding_distance, dominates, fast_non_dominated_sort, lhs_sample, polynomial_mutation
 
 
 class MOPSOOptimizer(BaseOptimizer):
@@ -25,15 +25,27 @@ class MOPSOOptimizer(BaseOptimizer):
         objs = np.zeros((n_pop, self.n_obj), dtype=float)
         viols = np.zeros(n_pop, dtype=float)
 
-        for i in range(n_pop):
-            if self.is_stopped():
-                break
-            f, v, _ = self.evaluate_point(pos[i], eval_fn, "init", callback)
-            objs[i], viols[i] = f, v
+        done_n = 0
+        try:
+            for i in range(n_pop):
+                if self.is_stopped() or self.eval_count >= self.total_budget:
+                    break
+                f, v, _ = self.evaluate_point(pos[i], eval_fn, "init", callback)
+                objs[i], viols[i] = f, v
+                done_n += 1
+        except BudgetExhausted:
+            return self.extract_pareto()
 
-        pbest_pos = pos.copy()
-        pbest_obj = objs.copy()
-        pbest_viol = viols.copy()
+        if done_n < 2 or self.eval_count >= self.total_budget:
+            return self.extract_pareto()
+
+        pbest_pos = pos[:done_n].copy()
+        pbest_obj = objs[:done_n].copy()
+        pbest_viol = viols[:done_n].copy()
+        pos = pos[:done_n]
+        vel = vel[:done_n]
+        objs = objs[:done_n]
+        viols = viols[:done_n]
 
         arch_pos: list[np.ndarray] = []
         arch_obj: list[np.ndarray] = []
@@ -81,7 +93,7 @@ class MOPSOOptimizer(BaseOptimizer):
             else:
                 weights = None
 
-            for i in range(n_pop):
+            for i in range(len(pos)):
                 if self.is_stopped() or self.eval_count >= self.total_budget:
                     break
                 if arch_pos and weights is not None:
@@ -96,7 +108,10 @@ class MOPSOOptimizer(BaseOptimizer):
                 if self.rng.random() < 0.35:
                     nxt = polynomial_mutation(nxt, mut_p, 20.0, self.rng)
                 pos[i] = nxt
-                f, v, _ = self.evaluate_point(pos[i], eval_fn, f"gen_{gen}", callback)
+                try:
+                    f, v, _ = self.evaluate_point(pos[i], eval_fn, f"gen_{gen}", callback)
+                except BudgetExhausted:
+                    return self.extract_pareto()
                 objs[i], viols[i] = f, v
                 if dominates(f, v, pbest_obj[i], float(pbest_viol[i])) or (
                     not dominates(pbest_obj[i], float(pbest_viol[i]), f, v) and self.rng.random() < 0.5

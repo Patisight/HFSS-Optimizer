@@ -2,7 +2,7 @@
   "id": "hfss-optimizer",
   "name": "HFSS Optimizer",
   "name_zh": "HFSS 参数寻优插件",
-  "version": "2.0.0-beta.3",
+  "version": "2.0.0-beta.4",
   "description": "Optional Kairoden Lab EM optimization plugin: multi-version HFSS auto-discovery (2019R1-2026R2), zero-launch .aedt inspector, 5 pure-numpy algorithms (MOPSO/NSGA-II/MOEA-D/CMA-ES/DE) with smart selection, MCP tools, and offline Web dashboard.",
   "license": "LicenseRef-MITNC-1.0",
   "mcp_command": ["python", "-u", "mcp_plugin.py"],

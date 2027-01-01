@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Callable
+from typing import Any, Callable
 
 import numpy as np
 
-from .base import BaseOptimizer, ProgressCallback, lhs_sample
+from .base import BaseOptimizer, BudgetExhausted, ProgressCallback, lhs_sample
 
 
 class DEOptimizer(BaseOptimizer):
@@ -20,13 +20,16 @@ class DEOptimizer(BaseOptimizer):
         pop = lhs_sample(n_pop, self.dim, self.rng)
         fit = np.full(n_pop, float("inf"), dtype=float)
         done = 0
-        for i in range(n_pop):
-            if self.is_stopped():
-                break
-            fv, v, _ = self.evaluate_point(pop[i], eval_fn, "init", callback)
-            fit[i] = self.scalarize(fv, v)
-            done += 1
-        if done < 4:
+        try:
+            for i in range(n_pop):
+                if self.is_stopped() or self.eval_count >= self.total_budget:
+                    break
+                fv, v, _ = self.evaluate_point(pop[i], eval_fn, "init", callback)
+                fit[i] = self.scalarize(fv, v)
+                done += 1
+        except BudgetExhausted:
+            return self.extract_pareto()
+        if done < 4 or self.eval_count >= self.total_budget:
             return self.extract_pareto()
 
         for gen in range(1, self.n_gen):
@@ -50,7 +53,10 @@ class DEOptimizer(BaseOptimizer):
                 for j in range(self.dim):
                     if j == j_rand or self.rng.random() < cr:
                         trial[j] = mutant[j]
-                fv, v, _ = self.evaluate_point(trial, eval_fn, f"gen_{gen}", callback)
+                try:
+                    fv, v, _ = self.evaluate_point(trial, eval_fn, f"gen_{gen}", callback)
+                except BudgetExhausted:
+                    return self.extract_pareto()
                 sc = self.scalarize(fv, v)
                 if sc <= fit[i]:
                     pop[i] = trial

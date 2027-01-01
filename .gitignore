@@ -10,10 +10,28 @@ build/
 logs/
 *.log
 runs/
+locks/
 optim_results/
 user_config.json
 user_config.json.backup
+*.bak
+*.bak_*
+*.db
+*.db-*
+
+# Secrets & environment files
+.env
+.env.*
+*secret*
+*.pem
+*.key
+
+# Ansys HFSS project & result files (keep public repo free of local CAD/results)
+*.aedt
+*.aedtresults/
+*.aedb/
 *.aedt.lock
+*.semaphore
 
 # Editors / OS
 .vscode/

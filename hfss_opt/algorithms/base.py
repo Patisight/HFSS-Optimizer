@@ -1,7 +1,8 @@
-"""Unified base optimizer with Deb constraint-domination, LHS sampling, caching, and Pareto metrics."""
+"""Unified base optimizer with strict validation, hard budget enforcement, Deb constraint-domination, and Pareto metrics."""
 
 from __future__ import annotations
 
+import ast
 import logging
 import math
 import threading
@@ -10,11 +11,18 @@ from typing import Any, Callable
 
 import numpy as np
 
-from ..safe_expr import check_constraint, resolve_variable_bounds
+from ..safe_expr import _eval_node, check_constraint, extract_names, resolve_variable_bounds
 
 logger = logging.getLogger("hfss_opt.alg")
 
 ProgressCallback = Callable[[int, int, dict[str, float], dict[str, dict[str, Any]], str, float, bool], None]
+VALID_ALGORITHMS = ("auto", "mopso", "nsga2", "moead", "de", "cmaes")
+VALID_BACKENDS = ("auto", "pyaedt", "com_script", "mock_benchmark")
+VALID_AGG_MODES = ("max", "min", "mean")
+
+
+class BudgetExhausted(Exception):
+    """Internal control-flow signal guaranteeing hard `max_evaluations` enforcement."""
 
 
 def lhs_sample(n: int, dim: int, rng: np.random.Generator) -> np.ndarray:
@@ -140,8 +148,25 @@ def sbx_crossover(p1: np.ndarray, p2: np.ndarray, prob: float, eta: float, rng: 
 
 
 def validate_config(config: dict[str, Any]) -> list[str]:
-    """Validate optimization spec and return human-readable error strings (empty = valid)."""
+    """Validate optimization spec strictly and return human-readable error strings (empty = valid)."""
     errs: list[str] = []
+    if not isinstance(config, dict):
+        return ["Configuration must be a JSON object."]
+
+    alg = str(config.get("algorithm") if config.get("algorithm") is not None else "auto").strip().lower()
+    if alg and alg not in VALID_ALGORITHMS:
+        errs.append(f"Unknown algorithm {alg!r}; expected one of: {', '.join(VALID_ALGORITHMS)}.")
+
+    backend = str(config.get("backend") if config.get("backend") is not None else "auto").strip().lower()
+    if backend and backend not in VALID_BACKENDS:
+        errs.append(f"Unknown backend {backend!r}; expected one of: {', '.join(VALID_BACKENDS)}.")
+
+    hfss_cfg = config.get("hfss") or {}
+    if isinstance(hfss_cfg, dict):
+        proj = str(hfss_cfg.get("project_path") or "").strip()
+        if backend == "mock_benchmark" and proj:
+            errs.append("Cannot use backend='mock_benchmark' when hfss.project_path is specified.")
+
     vs = config.get("variables") or []
     os_ = config.get("objectives") or []
     if not vs:
@@ -176,12 +201,66 @@ def validate_config(config: dict[str, Any]) -> list[str]:
         tgt = str(o.get("target") or "minimize").lower()
         if tgt not in ("minimize", "maximize"):
             errs.append(f"Objective {name!r} target must be 'minimize' or 'maximize'.")
-    pop = int(config.get("population_size") or 24)
-    gens = int(config.get("n_generations") or 16)
-    if pop < 4:
-        errs.append(f"population_size ({pop}) must be >= 4.")
-    if gens < 1:
-        errs.append(f"n_generations ({gens}) must be >= 1.")
+        fr = o.get("freq_range")
+        if fr is not None:
+            if not isinstance(fr, (list, tuple)) or len(fr) != 2:
+                errs.append(f"Objective {name!r} freq_range must be [lo, hi].")
+            else:
+                try:
+                    if float(fr[0]) >= float(fr[1]):
+                        errs.append(f"Objective {name!r} freq_range lower bound must be < upper bound.")
+                except (TypeError, ValueError):
+                    errs.append(f"Objective {name!r} freq_range values must be numeric.")
+            raw_agg = o.get("constraint") or o.get("aggregation") or o.get("agg")
+            if raw_agg is not None and str(raw_agg).strip() and str(raw_agg).strip().lower() not in VALID_AGG_MODES:
+                errs.append(f"Objective {name!r} aggregation/constraint must be one of {VALID_AGG_MODES}.")
+
+    # Validate constraints syntax & safety
+    known_names = seen_v | seen_o
+    for c in (config.get("constraints") or []):
+        text = str(c or "").strip()
+        if not text:
+            continue
+        try:
+            tree = ast.parse(text, mode="eval")
+            ref_names = extract_names(text)
+            dummy = {n: 1.0 for n in (known_names | ref_names)}
+            _eval_node(tree, dummy)
+        except Exception as exc:
+            errs.append(f"Invalid constraint {text!r}: {exc}")
+
+    raw_pop = config.get("population_size")
+    try:
+        pop = 24 if raw_pop is None else int(raw_pop)
+        if isinstance(raw_pop, bool) or pop < 4:
+            errs.append(f"population_size ({raw_pop}) must be an integer >= 4.")
+    except (TypeError, ValueError):
+        errs.append(f"population_size ({raw_pop!r}) must be an integer >= 4.")
+
+    raw_gens = config.get("n_generations")
+    try:
+        gens = 16 if raw_gens is None else int(raw_gens)
+        if isinstance(raw_gens, bool) or gens < 1:
+            errs.append(f"n_generations ({raw_gens}) must be an integer >= 1.")
+    except (TypeError, ValueError):
+        errs.append(f"n_generations ({raw_gens!r}) must be an integer >= 1.")
+
+    if "max_evaluations" in config and config["max_evaluations"] not in (None, ""):
+        raw_max = config["max_evaluations"]
+        try:
+            me = int(raw_max)
+            if isinstance(raw_max, bool) or me < 1:
+                errs.append(f"max_evaluations ({raw_max}) must be a positive integer (>= 1).")
+        except (TypeError, ValueError):
+            errs.append(f"max_evaluations ({raw_max!r}) must be a positive integer (>= 1).")
+
+    if "seed" in config and config["seed"] not in (None, ""):
+        try:
+            if isinstance(config["seed"], bool):
+                raise ValueError("bool")
+            int(config["seed"])
+        except (TypeError, ValueError):
+            errs.append(f"seed ({config['seed']!r}) must be an integer.")
     return errs
 
 
@@ -205,17 +284,16 @@ class BaseOptimizer(ABC):
         self.n_obj = len(self.objectives)
         self.pop_size = int(config.get("population_size") or 24)
         self.n_gen = int(config.get("n_generations") or 16)
-        self.total_budget = int(config.get("max_evaluations") or (self.pop_size * self.n_gen))
+        raw_max = config.get("max_evaluations")
+        self.total_budget = int(raw_max) if raw_max not in (None, "") else (self.pop_size * self.n_gen)
         self.stop_event = stop_event or config.get("_stop_event")
         self.seed = int(config.get("seed") if config.get("seed") is not None else 42)
         self.rng = np.random.default_rng(self.seed)
 
-        # Static base bounds (formula bounds re-resolved dynamically per evaluation!)
         self.lb = np.array([float(v["bounds"][0]) if not isinstance(v["bounds"][0], str) else 0.0 for v in self.variables], dtype=float)
         self.ub = np.array([float(v["bounds"][1]) if not isinstance(v["bounds"][1], str) else 1.0 for v in self.variables], dtype=float)
         self.has_formula_bounds = any(isinstance(v["bounds"][0], str) or isinstance(v["bounds"][1], str) for v in self.variables)
 
-        # Direction sign: +1 for minimize, -1 for maximize
         self.dirs = np.array([1.0 if str(o.get("target") or "minimize").lower() == "minimize" else -1.0 for o in self.objectives], dtype=float)
         self.weights = np.array([max(1e-6, float(o.get("weight") or 1.0)) for o in self.objectives], dtype=float)
         self.weights /= self.weights.sum()
@@ -224,6 +302,7 @@ class BaseOptimizer(ABC):
         self.records: list[dict[str, Any]] = []
         self.eval_count = 0
         self.cache_hits = 0
+        self.failed_evals = 0
 
     def is_stopped(self) -> bool:
         return self.stop_event is not None and self.stop_event.is_set()
@@ -268,7 +347,16 @@ class BaseOptimizer(ABC):
             }
             return f_vec.copy(), viol, rec
 
-        raw_objs = eval_fn(params)
+        # Hard evaluation budget guard — guarantees eval_count never exceeds total_budget.
+        if self.eval_count >= self.total_budget:
+            raise BudgetExhausted()
+
+        try:
+            raw_objs = eval_fn(params)
+        except Exception:
+            self.failed_evals += 1
+            raise
+
         f_list: list[float] = []
         obj_info: dict[str, dict[str, Any]] = {}
         for i, o in enumerate(self.objectives):
@@ -291,7 +379,6 @@ class BaseOptimizer(ABC):
             f_list.append(self.dirs[i] * actual)
 
         f_vec = np.array(f_list, dtype=float)
-        # Evaluate constraints with full context (variables + actual objective values!)
         ctx = {**params, **{k: v["actual_value"] for k, v in obj_info.items()}}
         total_viol = 0.0
         for c_expr in self.constraints:
@@ -327,7 +414,6 @@ class BaseOptimizer(ABC):
         if not fronts:
             return []
         f0 = fronts[0]
-        # Deduplicate exact parameter tuples
         seen: set[tuple[float, ...]] = set()
         out: list[dict[str, Any]] = []
         for idx in f0:
@@ -337,7 +423,6 @@ class BaseOptimizer(ABC):
                 continue
             seen.add(pk)
             out.append(r)
-        # Sort by first objective ascending for clean plotting
         out.sort(key=lambda r: r["f_min"][0])
         return out
 
@@ -352,7 +437,6 @@ class BaseOptimizer(ABC):
         hi = mat.max(axis=0)
         span = np.where((hi - lo) > 1e-12, hi - lo, 1.0)
         norm = (mat - lo) / span
-        # Weighted distance to ideal point (0, ..., 0)
         scores = np.sqrt(np.sum((norm * self.weights) ** 2, axis=1))
         return pts[int(np.argmin(scores))]
 

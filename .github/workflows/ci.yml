@@ -2,10 +2,10 @@ name: CI & Release
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, dev ]
     tags: [ "v*" ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main, master, dev ]
 
 jobs:
   test:
@@ -25,8 +25,16 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-      - name: Syntax & v2 unit tests
+      - name: Repo hygiene & syntax & v2 unit tests
         run: |
+          python - <<'PY'
+          import re, subprocess, sys
+          files = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          bad = [f for f in files if re.search(r'(\.aedt$|\.aedtresults/|\.aedb/|\.db($|-)|(^|/)\.env(\.|$)|user_config\.json)', f, re.I)]
+          if bad:
+              print("Forbidden tracked files:", bad, file=sys.stderr)
+              sys.exit(1)
+          PY
           python -m py_compile server.py mcp_plugin.py hfss_opt/*.py hfss_opt/algorithms/*.py
           python -m unittest -v tests/test_hfss_opt_v2.py
 
@@ -38,11 +46,15 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Detect pre-release & package archive
+      - name: Validate tag format & package archive
         id: meta
         run: |
           TAG="${GITHUB_REF#refs/tags/}"
-          if echo "$TAG" | grep -qiE '-(alpha|beta|preview|rc)'; then
+          if ! echo "$TAG" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?(-(alpha|beta|preview|rc)\.[0-9]+)?$'; then
+            echo "Invalid release tag format: $TAG" >&2
+            exit 1
+          fi
+          if echo "$TAG" | grep -qiE '-(alpha|beta|preview|rc)\.'; then
             echo "is_pre=true" >> "$GITHUB_OUTPUT"
             echo "title=HFSS-Optimizer ${TAG} (Early Access)" >> "$GITHUB_OUTPUT"
           else

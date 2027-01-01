@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import math
-from typing import Callable
+from typing import Any, Callable
 
 import numpy as np
 
-from .base import BaseOptimizer, ProgressCallback, lhs_sample, polynomial_mutation, sbx_crossover
+from .base import BaseOptimizer, BudgetExhausted, ProgressCallback, lhs_sample, polynomial_mutation, sbx_crossover
 
 
 def _make_weight_vectors(n_pop: int, n_obj: int, rng: np.random.Generator) -> np.ndarray:
@@ -40,13 +40,16 @@ class MOEADOptimizer(BaseOptimizer):
         objs = np.zeros((n_pop, self.n_obj), dtype=float)
         viols = np.zeros(n_pop, dtype=float)
         done = 0
-        for i in range(n_pop):
-            if self.is_stopped():
-                break
-            f, v, _ = self.evaluate_point(pop[i], eval_fn, "init", callback)
-            objs[i], viols[i] = f, v
-            done += 1
-        if done < 2:
+        try:
+            for i in range(n_pop):
+                if self.is_stopped() or self.eval_count >= self.total_budget:
+                    break
+                f, v, _ = self.evaluate_point(pop[i], eval_fn, "init", callback)
+                objs[i], viols[i] = f, v
+                done += 1
+        except BudgetExhausted:
+            return self.extract_pareto()
+        if done < 2 or self.eval_count >= self.total_budget:
             return self.extract_pareto()
 
         z = objs[:done].min(axis=0)
@@ -82,7 +85,10 @@ class MOEADOptimizer(BaseOptimizer):
                 p_idx = self.rng.choice(nb, size=2, replace=False)
                 c1, _ = sbx_crossover(pop[p_idx[0]], pop[p_idx[1]], 0.9, 15.0, self.rng)
                 ch = polynomial_mutation(c1, 1.0 / max(1, self.dim), 20.0, self.rng)
-                f, v, _ = self.evaluate_point(ch, eval_fn, f"gen_{gen}", callback)
+                try:
+                    f, v, _ = self.evaluate_point(ch, eval_fn, f"gen_{gen}", callback)
+                except BudgetExhausted:
+                    return self.extract_pareto()
                 if v <= 1e-12:
                     z = np.minimum(z, f)
                 else:

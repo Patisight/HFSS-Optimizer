@@ -92,7 +92,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._send_json({"ok": True, "templates": list_templates()})
             return
         if path == "/api/status":
-            self._send_json({"ok": True, **MANAGER.get_status()})
+            rid = (qs.get("run_id") or [""])[0]
+            self._send_json({"ok": True, **MANAGER.get_status(run_id=rid)})
             return
         if path == "/api/runs":
             self._send_json({"ok": True, "runs": MANAGER.list_runs(limit=40), "runs_dir": str(MANAGER.runs_dir)})
@@ -124,7 +125,7 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send_json({"ok": True, **MANAGER.start(body, wait=False)})
                 return
             if path == "/api/stop":
-                self._send_json(MANAGER.stop())
+                self._send_json(MANAGER.stop(run_id=str(body.get("run_id") or "")))
                 return
             if path == "/api/shutdown":
                 MANAGER.stop()
