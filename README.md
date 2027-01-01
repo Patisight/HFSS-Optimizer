@@ -2,9 +2,11 @@
 
 **简体中文** | [English](README.en.md)
 
-**版本**：`v2.0.0-beta.4`（抢先体验版） · **协议**：[MITNC-1.0](LICENSE) · **定位**：Kairoden Lab 可选插件 · 多版本 HFSS · 纯 `numpy` 寻优引擎
+**版本**：`v2.0.0-beta.4`（抢先体验版） · **协议**：[MITNC-1.0](LICENSE) · **定位**：[Kairoden Lab](https://github.com/Patisight/Kairoden-Lab) 可选扩展插件
 
-轻量、高可靠的电磁（EM）参数寻优插件，既可**独立运行**，也可作为 **Kairoden Lab 的可选插件** 按需启用（通过 stdio MCP 暴露工具给 AI 成员，不向平台核心塞入任何 HFSS / 科学计算重型依赖）。
+面向 AI Agent 的轻量电磁（EM）参数寻优插件：**核心定位是作为 [Kairoden Lab](https://github.com/Patisight/Kairoden-Lab) 的可选插件**，通过 stdio MCP 为团队成员提供安全可控的多版本 HFSS 解析与纯 `numpy` 多目标寻优工具（不向平台核心耦合任何 HFSS 依赖）。
+
+同时附带一个极简的独立 Web 面板（`server.py`）用于离线调试、进度监控与报告查看；当前不定位为重型图形化商业仿真软件替代品。
 
 ---
 

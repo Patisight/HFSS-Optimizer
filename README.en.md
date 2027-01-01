@@ -2,9 +2,11 @@
 
 [简体中文](README.md) | **English**
 
-**Version**: `v2.0.0-beta.4` (Early Access) · **License**: [MITNC-1.0](LICENSE) · **Role**: Optional Kairoden Lab plugin · Multi-version HFSS · Pure-`numpy` optimizers
+**Version**: `v2.0.0-beta.4` (Early Access) · **License**: [MITNC-1.0](LICENSE) · **Role**: Optional [Kairoden Lab](https://github.com/Patisight/Kairoden-Lab) plugin
 
-A lightweight, reliability-hardened electromagnetic (EM) parameter optimization plugin built to work both **standalone** and as an **optional extension for Kairoden Lab** (AI agents orchestrate it directly over stdio MCP without coupling HFSS dependencies into Kairoden Lab core).
+A lightweight electromagnetic (EM) parameter optimization plugin built for AI agents: **primarily designed as an optional extension for [Kairoden Lab](https://github.com/Patisight/Kairoden-Lab)**, exposing safe multi-version HFSS inspection and pure-`numpy` multi-objective optimization over stdio MCP (without coupling HFSS dependencies into Kairoden Lab core).
+
+It also includes a minimal standalone Web dashboard (`server.py`) for local debugging, run monitoring, and report inspection; it is intentionally **not** positioned as a full GUI replacement for commercial EM optimization suites.
 
 ---
 
