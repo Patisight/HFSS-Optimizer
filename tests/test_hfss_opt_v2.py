@@ -160,6 +160,13 @@ $end 'AnsoftProject'
         self.assertTrue(rec_payload["ok"])
         self.assertIn("recommended_id", rec_payload)
 
+    def test_bilingual_docs_and_ui_switcher(self):
+        for fn in ("README.md", "README.en.md", "CHANGELOG.md", "CHANGELOG.en.md", "CONTRIBUTING.md", "CONTRIBUTING.en.md", "RELEASE_NOTES.md"):
+            self.assertTrue((ROOT / fn).is_file(), f"Missing bilingual doc: {fn}")
+        html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="langBtn"', html)
+        self.assertIn("hfss-opt-lang", html)
+
 
 if __name__ == "__main__":
     unittest.main()

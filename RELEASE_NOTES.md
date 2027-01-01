@@ -1,17 +1,26 @@
-# HFSS-Optimizer v2.0.0-beta.2 (Early Access)
+# HFSS-Optimizer v2.0.0-beta.3 (Early Access)
 
-> **Early Access / Pre-release**: Clean v2 repository layout + automated GitHub Release packaging for Kairoden Lab integration.
+> **Early Access / Pre-release**: Full Chinese ↔ English bilingual documentation & dashboard language toggle, clean v2 repository layout, and automated GitHub Release packaging.
 
-## Highlights
-
-- **Clean Repository Layout**: Removed legacy v1 files (`algorithms/`, `core/`, `gui_pyqt6.py`, `run_dual_line.py`, `user_config.json*`, old broken tests/scripts) — the repository now contains only the clean, auditable `hfss_opt/` v2 package, `mcp_plugin.py`, `server.py`, `web/index.html`, `kairoden_plugin.json`, and `tests/test_hfss_opt_v2.py`.
-- **Multi-Version HFSS Auto-Discovery & 3-Tier Backend**: Automatically discovers Ansys Electronics Desktop installations (`2019R1 → 2026R2`) and lazily selects `pyaedt` (`ansys.aedt.core` ≥ 0.18 or legacy `pyaedt`), `com_script` (`ansysedt.exe -ng -RunScriptAndExit`, no PyAEDT required), or `mock_benchmark`.
-- **Zero-Launch `.aedt` Inspector**: Extracts AEDT version, designs, setups, sweeps, ports, and variables in ~5 ms without launching HFSS.
-- **5 Built-In Pure-NumPy Optimizers + Smart Selector**: `MOPSO`, `NSGA-II`, `MOEA/D`, `CMA-ES`, and `DE` with Deb feasible-first constraint handling and explainable rule-based `recommend_algorithm()`.
-- **Kairoden Lab Optional Plugin Integration**: Ships `kairoden_plugin.json` and stdio MCP server exposing 10 `hfss_*` tools plus an offline dark/light Web dashboard (`127.0.0.1:8790`).
+## What Changed in `v2.0.0-beta.3`
+- **Full Bilingual Documentation**: Added `README.en.md`, `CHANGELOG.en.md`, and `CONTRIBUTING.en.md`, aligned Chinese `README.md`, `CHANGELOG.md`, and `CONTRIBUTING.md` with cross-links.
+- **Dashboard `EN` / `中文` Switcher**: Added a persistent top-bar toggle (`localStorage`: `hfss-opt-lang`) in `web/index.html` translating UI labels, dropdowns, KPIs, tabs, Smart Selector output, and chart titles cleanly without mutating user JSON or report data.
+- **Clean v2 Core & Kairoden Lab Integration**: Multi-version HFSS auto-discovery (`2019R1 → 2026R2`), 3-tier backends (`pyaedt` / `com_script` / `mock_benchmark`), zero-launch `.aedt` parser, 5 pure-`numpy` optimizers (`MOPSO`, `NSGA-II`, `MOEA/D`, `CMA-ES`, `DE`) + Smart Algorithm Selector, AST-safe expression evaluator, and 10 stdio MCP tools.
 - **License**: `MIT + NO CLAUDE License (MITNC-1.0)` (`LicenseRef-MITNC-1.0`).
 
-## Quick Start
+---
+
+## 中文说明（抢先体验版）
+
+> **抢先体验版（Pre-release）**：全面补齐中英双语文档与仪表盘 `EN` / `中文` 一键切换，保持精炼干净的 v2 仓库结构并自动发布 Release 下载包。
+
+### 本版变更（`v2.0.0-beta.3`）
+- **全面补齐中英双语文档**：新增 `README.en.md`、`CHANGELOG.en.md`、`CONTRIBUTING.en.md`，将 `README.md`、`CHANGELOG.md`、`CONTRIBUTING.md` 统一为简体中文入口并互链。
+- **仪表盘新增 `EN` / `中文` 切换按钮**：`web/index.html` 右上角支持持久化中英文无刷新切换（`hfss-opt-lang`），覆盖所有标签、下拉项、KPI、标签页、智能推荐卡与图表标题，不改写 JSON 与报告原文。
+- **核心与插件集成**：支持多版本 HFSS（`2019R1 → 2026R2`）自动探测、三层驱动（`pyaedt` / `com_script` / `mock_benchmark`）、免启动 `.aedt` 解析、5 大纯 `numpy` 算法（`MOPSO` / `NSGA-II` / `MOEA/D` / `CMA-ES` / `DE`）与智能选择、AST 安全表达式求值以及 10 个 stdio MCP 工具。
+- **协议**：`MIT + NO CLAUDE License (MITNC-1.0)`（`LicenseRef-MITNC-1.0`）。
+
+## Quick Start / 快速开始
 
 ```bash
 pip install -r requirements.txt

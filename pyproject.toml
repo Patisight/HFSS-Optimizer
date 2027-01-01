@@ -1,6 +1,6 @@
 [project]
 name = "hfss-optimizer"
-version = "2.0.0b2"
+version = "2.0.0b3"
 description = "Kairoden Lab compatible EM optimization plugin with multi-version HFSS auto-discovery and pure-numpy multi-objective algorithms."
 readme = "README.md"
 license = { text = "LicenseRef-MITNC-1.0" }

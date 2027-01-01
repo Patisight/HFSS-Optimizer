@@ -77,13 +77,14 @@
     <div>
       <div class="row" style="gap:7px">
         <strong>HFSS-Optimizer</strong>
-        <span class="pill beta">v2.0.0-beta.2</span>
+        <span class="pill beta">v2.0.0-beta.3</span>
         <span class="pill" id="envBadge">探测 HFSS 环境中…</span>
       </div>
       <div class="muted">Kairoden Lab 可选插件 · 多版本 HFSS 适配 · 零依赖纯 NumPy 寻优引擎</div>
     </div>
   </div>
   <div class="row">
+    <button class="btn" id="langBtn" title="Switch language (中文 / English)">EN</button>
     <button class="btn" id="rescanBtn">重新探测环境</button>
     <button class="btn" id="themeBtn">浅色</button>
   </div>
@@ -507,6 +508,160 @@
     try { const r = await apiPost("/api/stop", {}); toast(r.message); } catch (e) { toast(e.message); }
   };
 
+  // Lossless Chinese ↔ English UI switcher (persisted in localStorage: hfss-opt-lang)
+  const LANG_KEY = "hfss-opt-lang";
+  let curLang = localStorage.getItem(LANG_KEY) === "en" ? "en" : "zh";
+  const origText = new WeakMap();
+  const origAttr = new WeakMap();
+  const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "CODE", "PRE", "TEXTAREA"]);
+  const I18N_DICT = {
+    "Kairoden Lab 可选插件 · 多版本 HFSS 适配 · 零依赖纯 NumPy 寻优引擎": "Kairoden Lab Optional Plugin · Multi-Version HFSS · Pure-NumPy Engine",
+    "探测 HFSS 环境中…": "Probing HFSS…",
+    "未检出 HFSS（可用 Mock 演练）": "No HFSS found (Mock ready)",
+    "重新探测环境": "Rescan Env",
+    "浅色": "Light",
+    "深色": "Dark",
+    "1. 运行后端与工程解析": "1. Backend & Project Inspector",
+    "快速加载案例模板（可直接离线演练）": "Load case template (offline-ready)",
+    "仿真后端": "Backend",
+    "离线基准模型": "Mock Benchmark",
+    "Auto（有工程自动选 HFSS，无则离线基准）": "Auto (HFSS if project set, else Mock)",
+    "Mock Benchmark（免 HFSS 秒级验证）": "Mock Benchmark (Instant offline test)",
+    "PyAEDT（ansys.aedt.core / pyaedt）": "PyAEDT (ansys.aedt.core / pyaedt)",
+    "COM Script（ansysedt -ng 无需 PyAEDT）": "COM Script (ansysedt -ng, no PyAEDT)",
+    "patch_dual_obj（贴片 S11+增益）": "patch_dual_obj (Patch S11 + Gain)",
+    "dual_band_patch（双频层叠贴片）": "dual_band_patch (Dual-band stacked patch)",
+    "patch_single（单目标强耦合）": "patch_single (Single-obj coupled)",
+    "zdt1（经典凸前沿）": "zdt1 (Convex front)",
+    "zdt3（不连续前沿）": "zdt3 (Disconnected front)",
+    "HFSS 工程路径（.aedt，免启动秒级读取设计/变量/Sweep）": "HFSS Project (.aedt, zero-launch inspect)",
+    "如 D:\\models\\patch.aedt": "e.g. D:\\models\\patch.aedt",
+    "解析": "Inspect",
+    "2. 变量、目标与约束（JSON）": "2. Variables, Objectives & Constraints (JSON)",
+    "零 eval 安全 AST": "AST-safe (zero eval)",
+    "优化变量（`bounds` 支持数字或安全公式）": "Variables (`bounds` accept numbers or safe formulas)",
+    "优化目标（minimize / maximize）": "Objectives (minimize / maximize)",
+    "约束表达式（每行一条，如 `feed_offset <= L_patch * 0.45`）": "Constraints (one per line, e.g. `feed_offset <= L_patch * 0.45`)",
+    "3. 智能算法选择与预算": "3. Smart Algorithm Selector & Budget",
+    "算法引擎": "Algorithm",
+    "偏好策略": "Preference",
+    "✨ 智能选择（推荐）": "✨ Smart Select (Recommended)",
+    "MOPSO（粒子群 · 收敛快）": "MOPSO (Fast convergence)",
+    "NSGA-II（稳健约束多目标）": "NSGA-II (Robust constrained MO)",
+    "MOEA/D（分解 · 3+ 目标均匀前沿）": "MOEA/D (Uniform 3+ obj front)",
+    "CMA-ES（纯 NumPy · 强耦合单目标）": "CMA-ES (Pure NumPy · Coupled)",
+    "DE（差分进化 · 全局鲁棒）": "DE (Global robustness)",
+    "Auto 自动权衡": "Auto balance",
+    "fast_converge（快速收敛）": "fast_converge",
+    "uniform_pareto（均匀前沿）": "uniform_pareto",
+    "global_robust（全局鲁棒）": "global_robust",
+    "coupled_continuous（强耦合）": "coupled_continuous",
+    "single_best（最优单解）": "single_best",
+    "种群大小": "Population",
+    "迭代代数": "Generations",
+    "单次估计(秒)": "Est. sec/eval",
+    "✨ 评估并推荐算法": "✨ Recommend",
+    "▶ 开始寻优": "▶ Start",
+    "■ 停止": "■ Stop",
+    "实时寻优监控": "Live Optimization Monitor",
+    "空闲": "Idle",
+    "寻优中…": "Running…",
+    "已完成": "Completed",
+    "已停止": "Stopped",
+    "失败": "Failed",
+    "评估进度": "Evaluations",
+    "当前算法": "Algorithm",
+    "Pareto 解数": "Pareto Count",
+    "耗时 / 缓存命中": "Elapsed / Cache Hits",
+    "收敛曲线（第一目标实时最优）": "Convergence (Objective 1 best)",
+    "Pareto 前沿分布（前两目标）": "Pareto Front (First 2 objectives)",
+    "等待评估数据…": "Waiting for evaluations…",
+    "需至少 2 个目标以绘制 Pareto 前沿": "Need at least 2 objectives for Pareto plot",
+    "Pareto 最优解集": "Pareto Solutions",
+    "近期评估记录": "Recent Evals",
+    "Markdown 报告": "Markdown Report",
+    "历史运行": "Run History",
+    "尚未产生 Pareto 解，点击左侧「开始寻优」运行（内置 Mock 模板秒级出结果）。": "No Pareto solutions yet. Click Start to run (built-in Mock templates finish in seconds).",
+    "暂无数据": "No data",
+    "暂无报告": "No report yet",
+    "暂无历史记录": "No run history yet",
+    "可行": "Feas",
+    "状态": "Status",
+    "后端": "Backend",
+    "算法": "Alg",
+    "评估": "Evals",
+    "操作": "Action",
+    "查看报告": "View Report",
+    "微带贴片 · S11 + 增益联合优化（可离线演练）": "Microstrip Patch · S11 + Gain (Demo Proxy)",
+    "双频层叠贴片天线 · 3.5 / 5.0 GHz 案例模板": "Dual-Band Stacked Patch · 3.5 / 5.0 GHz",
+    "阻抗匹配 · 单目标强耦合调参": "Impedance Matching · Single-Obj Coupled",
+    "ZDT1 · 经典双目标凸前沿基准": "ZDT1 · Classic 2-Obj Convex Front",
+    "ZDT3 · 不连续双目标前沿基准": "ZDT3 · Disconnected 2-Obj Front",
+  };
+  function tr(raw) {
+    if (curLang !== "en" || !raw) return raw;
+    const core = raw.trim();
+    if (!core) return raw;
+    const lead = (raw.match(/^\s*/) || [""])[0], trail = (raw.match(/\s*$/) || [""])[0];
+    if (Object.prototype.hasOwnProperty.call(I18N_DICT, core)) return lead + I18N_DICT[core] + trail;
+    let m;
+    if ((m = core.match(/^✨ 智能算法推荐：(.+?)（评分\s*([^，]+)，建议种群\s*(\d+)\s*×\s*(\d+)\s*代）$/)))
+      return `${lead}✨ Recommended: ${m[1]} (score ${m[2]}, suggested ${m[3]} × ${m[4]} gen)${trail}`;
+    if ((m = core.match(/^备选：(.+)$/))) return `${lead}Alternatives: ${m[1]}${trail}`;
+    if ((m = core.match(/^收敛曲线（(.+?)\s*·\s*(.+)）$/))) return `${lead}Convergence (${m[1]} · ${m[2]})${trail}`;
+    if ((m = core.match(/^Pareto 前沿：(.+)$/))) return `${lead}Pareto Front: ${m[1]}${trail}`;
+    if ((m = core.match(/^✓ AEDT (.+) · (\d+) 个设计 · 端口 (\d+) 个 · 变量 (\d+) 个$/)))
+      return `${lead}✓ AEDT ${m[1]} · ${m[2]} designs · ${m[3]} ports · ${m[4]} vars${trail}`;
+    return raw;
+  }
+  function applyLang() {
+    document.documentElement.lang = curLang === "en" ? "en" : "zh-CN";
+    document.title = curLang === "en"
+      ? "HFSS-Optimizer v2.0 · EM Optimization Plugin"
+      : "HFSS-Optimizer v2.0 · 电磁参数寻优插件";
+    const lb = $("langBtn");
+    if (lb) lb.textContent = curLang === "en" ? "中文" : "EN";
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = w.nextNode())) {
+      if (n.nodeType === 3) {
+        const el = n.parentElement;
+        if (!el || SKIP_TAGS.has(el.tagName) || el.id === "langBtn") continue;
+        if (!origText.has(n)) origText.set(n, n.nodeValue);
+        else if (curLang === "en") {
+          const prev = origText.get(n);
+          if (n.nodeValue !== tr(prev) && n.nodeValue !== prev) origText.set(n, n.nodeValue);
+        }
+        const target = curLang === "en" ? tr(origText.get(n)) : origText.get(n);
+        if (n.nodeValue !== target) n.nodeValue = target;
+      } else if (n.nodeType === 1 && !SKIP_TAGS.has(n.tagName)) {
+        for (const attr of ["placeholder", "title"]) {
+          const v = n.getAttribute(attr);
+          if (v === null || n.id === "langBtn") continue;
+          let s = origAttr.get(n);
+          if (!s) { s = {}; origAttr.set(n, s); }
+          if (!(attr in s)) s[attr] = v;
+          else if (curLang === "en" && v !== tr(s[attr]) && v !== s[attr]) s[attr] = v;
+          const target = curLang === "en" ? tr(s[attr]) : s[attr];
+          if (v !== target) n.setAttribute(attr, target);
+        }
+      }
+    }
+  }
+  const _origTheme = $("themeBtn").onclick;
+  $("themeBtn").onclick = () => { _origTheme(); applyLang(); };
+  $("langBtn").onclick = () => {
+    curLang = curLang === "en" ? "zh" : "en";
+    try { localStorage.setItem(LANG_KEY, curLang); } catch {}
+    applyLang();
+  };
+  let _lraf = 0;
+  const _lobs = new MutationObserver(() => {
+    if (curLang !== "en" || _lraf) return;
+    _lraf = requestAnimationFrame(() => { _lraf = 0; _lobs.disconnect(); try { applyLang(); } finally { _lobs.observe(document.body, { childList: true, subtree: true, characterData: true }); } });
+  });
+  _lobs.observe(document.body, { childList: true, subtree: true, characterData: true });
+
   (async () => {
     const tpls = await apiGet("/api/templates");
     templates = tpls.templates || [];
@@ -515,6 +670,7 @@
     await loadEnv().catch(() => {});
     await refreshStatus().catch(() => {});
     await loadHistory().catch(() => {});
+    applyLang();
   })();
 })();
 </script>
