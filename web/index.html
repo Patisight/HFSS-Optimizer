@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>HFSS-Optimizer v2.0 · EM Optimization Plugin</title>
+<style>
+  :root, [data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0b0f14; --surface: #121821; --surface-2: #18202c; --border: #253042;
+    --text: #e8eef6; --text-2: #b9c6d6; --muted: #7f90a6;
+    --accent: #3b82f6; --accent-soft: rgba(59,130,246,0.16);
+    --green: #22c55e; --amber: #f59e0b; --red: #ef4444; --code-bg: #0a0e13;
+  }
+  [data-theme="light"] {
+    color-scheme: light;
+    --bg: #f3f5f8; --surface: #ffffff; --surface-2: #f7f9fc; --border: #dce2ea;
+    --text: #111827; --text-2: #334155; --muted: #64748b;
+    --accent: #2563eb; --accent-soft: rgba(37,99,235,0.10);
+    --green: #16a34a; --amber: #d97706; --red: #dc2626; --code-bg: #f1f5f9;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Inter", -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.45; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo { width: 32px; height: 32px; border-radius: 9px; background: linear-gradient(135deg, #0ea5e9, #6366f1); color: #fff; font-weight: 800; font-size: 12px; display: grid; place-items: center; }
+  .pill { font-size: 11px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface-2); white-space: nowrap; }
+  .pill.beta { color: var(--amber); border-color: rgba(245,158,11,0.45); background: rgba(245,158,11,0.12); font-weight: 700; }
+  .pill.ok { color: var(--green); border-color: rgba(34,197,94,0.4); background: rgba(34,197,94,0.12); }
+  .btn { padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); cursor: pointer; font-weight: 600; transition: 0.14s; white-space: nowrap; }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { filter: brightness(1.08); color: #fff; }
+  .btn.danger { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.4); color: var(--red); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .layout { display: grid; grid-template-columns: 390px minmax(0, 1fr); gap: 14px; padding: 14px 18px 28px; max-width: 1520px; margin: 0 auto; }
+  @media (max-width: 1020px) { .layout { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 13px 14px; margin-bottom: 12px; }
+  .card h3 { font-size: 13px; margin-bottom: 9px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .row { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  label.fld { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--text-2); margin-bottom: 7px; }
+  input, select, textarea { background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; outline: none; width: 100%; }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  textarea { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; resize: vertical; }
+  .rec-box { padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(59,130,246,0.4); background: var(--accent-soft); font-size: 12px; margin-bottom: 10px; }
+  .rec-box ul { margin: 5px 0 0 18px; color: var(--text-2); }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .kpi { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
+  .kpi .num { font-size: 18px; font-weight: 800; line-height: 1.2; }
+  .kpi .lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  @media (max-width: 780px) { .charts { grid-template-columns: 1fr; } }
+  .chart-wrap { background: var(--code-bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
+  .chart-wrap h4 { font-size: 11.5px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+  svg.plot { width: 100%; height: 220px; display: block; }
+  .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 9px; padding-bottom: 6px; }
+  .tab { padding: 4px 10px; border-radius: 7px; font-size: 12px; cursor: pointer; color: var(--muted); border: 1px solid transparent; background: transparent; }
+  .tab.active { color: var(--accent); background: var(--accent-soft); border-color: rgba(59,130,246,0.35); font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  th, td { text-align: left; padding: 5px 7px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--surface); }
+  .tbl-wrap { max-height: 270px; overflow: auto; }
+  .muted { color: var(--muted); font-size: 11.5px; }
+  pre.report { background: var(--code-bg); border: 1px solid var(--border); border-radius: 9px; padding: 10px; font-size: 11.5px; white-space: pre-wrap; max-height: 270px; overflow: auto; }
+  .progress { height: 7px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; margin-top: 6px; }
+  .progress > div { height: 100%; background: linear-gradient(90deg, #0ea5e9, #3b82f6); width: 0%; transition: width 0.2s; }
+  .toast { position: fixed; right: 18px; bottom: 18px; padding: 9px 14px; border-radius: 9px; background: var(--surface); border: 1px solid var(--accent); box-shadow: 0 10px 28px rgba(0,0,0,0.35); font-size: 12px; display: none; z-index: 99; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">
+    <div class="logo">EM</div>
+    <div>
+      <div class="row" style="gap:7px">
+        <strong>HFSS-Optimizer</strong>
+        <span class="pill beta">v2.0.0-beta.1</span>
+        <span class="pill" id="envBadge">探测 HFSS 环境中…</span>
+      </div>
+      <div class="muted">Kairoden Lab 可选插件 · 多版本 HFSS 适配 · 零依赖纯 NumPy 寻优引擎</div>
+    </div>
+  </div>
+  <div class="row">
+    <button class="btn" id="rescanBtn">重新探测环境</button>
+    <button class="btn" id="themeBtn">浅色</button>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- Left Config Column -->
+  <div>
+    <div class="card">
+      <h3><span>1. 运行后端与工程解析</span><span class="pill" id="backendHint">auto</span></h3>
+      <label class="fld">快速加载案例模板（可直接离线演练）
+        <select id="tplSel"></select>
+      </label>
+      <div class="grid2">
+        <label class="fld">仿真后端
+          <select id="backendSel">
+            <option value="auto">Auto（有工程自动选 HFSS，无则离线基准）</option>
+            <option value="mock_benchmark">Mock Benchmark（免 HFSS 秒级验证）</option>
+            <option value="pyaedt">PyAEDT（ansys.aedt.core / pyaedt）</option>
+            <option value="com_script">COM Script（ansysedt -ng 无需 PyAEDT）</option>
+          </select>
+        </label>
+        <label class="fld">离线基准模型
+          <select id="benchSel">
+            <option value="patch_dual_obj">patch_dual_obj（贴片 S11+增益）</option>
+            <option value="dual_band_patch">dual_band_patch（双频层叠贴片）</option>
+            <option value="patch_single">patch_single（单目标强耦合）</option>
+            <option value="zdt1">zdt1（经典凸前沿）</option>
+            <option value="zdt3">zdt3（不连续前沿）</option>
+          </select>
+        </label>
+      </div>
+      <label class="fld">HFSS 工程路径（.aedt，免启动秒级读取设计/变量/Sweep）
+        <div class="row" style="flex-wrap:nowrap">
+          <input id="projPathInp" placeholder="如 D:\models\patch.aedt" />
+          <button class="btn" id="inspectBtn">解析</button>
+        </div>
+      </label>
+      <div id="inspectOut" class="muted" style="margin-bottom:6px"></div>
+      <div class="grid3">
+        <label class="fld">Design<input id="designInp" placeholder="HFSSDesign1" /></label>
+        <label class="fld">Setup<input id="setupInp" value="Setup1" /></label>
+        <label class="fld">Sweep<input id="sweepInp" value="Sweep" /></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3><span>2. 变量、目标与约束（JSON）</span><span class="muted">零 eval 安全 AST</span></h3>
+      <label class="fld">优化变量（`bounds` 支持数字或安全公式）
+        <textarea id="varsJson" rows="6"></textarea>
+      </label>
+      <label class="fld">优化目标（minimize / maximize）
+        <textarea id="objsJson" rows="5"></textarea>
+      </label>
+      <label class="fld">约束表达式（每行一条，如 `feed_offset <= L_patch * 0.45`）
+        <textarea id="consTxt" rows="2"></textarea>
+      </label>
+    </div>
+
+    <div class="card">
+      <h3><span>3. 智能算法选择与预算</span></h3>
+      <div class="grid2">
+        <label class="fld">算法引擎
+          <select id="algSel">
+            <option value="auto">✨ 智能选择（推荐）</option>
+            <option value="mopso">MOPSO（粒子群 · 收敛快）</option>
+            <option value="nsga2">NSGA-II（稳健约束多目标）</option>
+            <option value="moead">MOEA/D（分解 · 3+ 目标均匀前沿）</option>
+            <option value="cmaes">CMA-ES（纯 NumPy · 强耦合单目标）</option>
+            <option value="de">DE（差分进化 · 全局鲁棒）</option>
+          </select>
+        </label>
+        <label class="fld">偏好策略
+          <select id="prefSel">
+            <option value="auto">Auto 自动权衡</option>
+            <option value="fast_converge">fast_converge（快速收敛）</option>
+            <option value="uniform_pareto">uniform_pareto（均匀前沿）</option>
+            <option value="global_robust">global_robust（全局鲁棒）</option>
+            <option value="coupled_continuous">coupled_continuous（强耦合）</option>
+            <option value="single_best">single_best（最优单解）</option>
+          </select>
+        </label>
+      </div>
+      <div class="grid3">
+        <label class="fld">种群大小<input type="number" id="popInp" min="4" max="200" value="24" /></label>
+        <label class="fld">迭代代数<input type="number" id="genInp" min="1" max="500" value="18" /></label>
+        <label class="fld">单次估计(秒)<input type="number" id="estSecInp" min="0" value="0" /></label>
+      </div>
+      <div class="row" style="margin-top:4px">
+        <button class="btn" id="recBtn">✨ 评估并推荐算法</button>
+        <button class="btn primary" id="startBtn">▶ 开始寻优</button>
+        <button class="btn danger" id="stopBtn" disabled>■ 停止</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Live Monitor & Results Column -->
+  <div>
+    <div id="recBox" class="rec-box" style="display:none"></div>
+
+    <div class="card">
+      <h3>
+        <span>实时寻优监控</span>
+        <span class="pill" id="runStatePill">空闲</span>
+      </h3>
+      <div class="kpis">
+        <div class="kpi"><div class="num" id="kpiEval">0 / 0</div><div class="lbl">评估进度</div></div>
+        <div class="kpi"><div class="num" id="kpiAlg">—</div><div class="lbl">当前算法</div></div>
+        <div class="kpi"><div class="num" id="kpiPareto">0</div><div class="lbl">Pareto 解数</div></div>
+        <div class="kpi"><div class="num" id="kpiTime">0.0s</div><div class="lbl">耗时 / 缓存命中</div></div>
+      </div>
+      <div class="progress"><div id="progBar"></div></div>
+      <div id="errBanner" class="muted" style="color:var(--red);margin-top:6px"></div>
+    </div>
+
+    <div class="charts">
+      <div class="chart-wrap">
+        <h4 id="convTitle">收敛曲线（第一目标实时最优）</h4>
+        <svg id="convSvg" class="plot" viewBox="0 0 420 220"></svg>
+      </div>
+      <div class="chart-wrap">
+        <h4 id="paretoTitle">Pareto 前沿分布（前两目标）</h4>
+        <svg id="paretoSvg" class="plot" viewBox="0 0 420 220"></svg>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="tabs">
+        <button class="tab active" data-tab="pareto">Pareto 最优解集</button>
+        <button class="tab" data-tab="evals">近期评估记录</button>
+        <button class="tab" data-tab="report">Markdown 报告</button>
+        <button class="tab" data-tab="history">历史运行</button>
+      </div>
+      <div id="tab-pareto" class="tbl-wrap"><div class="muted">尚未产生 Pareto 解，点击左侧「开始寻优」运行（内置 Mock 模板秒级出结果）。</div></div>
+      <div id="tab-evals" class="tbl-wrap" style="display:none"></div>
+      <div id="tab-report" style="display:none"><pre class="report" id="reportPre">暂无报告</pre></div>
+      <div id="tab-history" class="tbl-wrap" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  let templates = [];
+  let pollTimer = null;
+  let activeTab = "pareto";
+
+  function toast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.style.display = "block";
+    clearTimeout(toast._tid);
+    toast._tid = setTimeout(() => { t.style.display = "none"; }, 3200);
+  }
+  async function apiGet(url) {
+    const r = await fetch(url);
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+    return d;
+  }
+  async function apiPost(url, body) {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+    return d;
+  }
+
+  function buildConfig() {
+    let vars = [], objs = [];
+    try { vars = JSON.parse($("varsJson").value || "[]"); } catch { throw new Error("变量 JSON 格式有误"); }
+    try { objs = JSON.parse($("objsJson").value || "[]"); } catch { throw new Error("目标 JSON 格式有误"); }
+    const cons = ($("consTxt").value || "").split("\n").map((s) => s.trim()).filter(Boolean);
+    return {
+      backend: $("backendSel").value,
+      benchmark: $("benchSel").value,
+      hfss: {
+        project_path: $("projPathInp").value.trim(),
+        design_name: $("designInp").value.trim(),
+        setup_name: $("setupInp").value.trim() || "Setup1",
+        sweep_name: $("sweepInp").value.trim(),
+      },
+      variables: vars,
+      objectives: objs,
+      constraints: cons,
+      algorithm: $("algSel").value,
+      preference: $("prefSel").value,
+      population_size: Number($("popInp").value) || 24,
+      n_generations: Number($("genInp").value) || 18,
+      est_eval_sec: Number($("estSecInp").value) || 0,
+    };
+  }
+
+  function applyTemplate(tpl) {
+    if (!tpl) return;
+    $("backendSel").value = tpl.backend || "mock_benchmark";
+    $("benchSel").value = tpl.benchmark || "patch_dual_obj";
+    $("varsJson").value = JSON.stringify(tpl.variables || [], null, 2);
+    $("objsJson").value = JSON.stringify(tpl.objectives || [], null, 2);
+    $("consTxt").value = (tpl.constraints || []).join("\n");
+    $("prefSel").value = tpl.preference || "auto";
+    $("popInp").value = tpl.population_size || 24;
+    $("genInp").value = tpl.n_generations || 18;
+    $("backendHint").textContent = tpl.backend || "mock_benchmark";
+  }
+
+  function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
+
+  function renderConvSvg(evals, cfg) {
+    const svg = $("convSvg");
+    const objs = (cfg && cfg.objectives) || [];
+    if (!evals || !evals.length || !objs.length) {
+      svg.innerHTML = '<text x="210" y="110" text-anchor="middle" fill="#7f90a6" font-size="12">等待评估数据…</text>';
+      return;
+    }
+    const o0 = objs[0];
+    $("convTitle").textContent = `收敛曲线（${o0.name} · ${o0.target}）`;
+    const isMin = (o0.target || "minimize") === "minimize";
+    let best = isMin ? Infinity : -Infinity;
+    const pts = evals.filter((r) => r.feasible !== false).length ? [] : [];
+    let bestFeas = isMin ? Infinity : -Infinity;
+    const vals = evals.map((r) => {
+      const v = Number(r.objectives?.[o0.name]?.actual_value ?? 0);
+      if (r.feasible !== false) {
+        bestFeas = isMin ? Math.min(bestFeas, v) : Math.max(bestFeas, v);
+        best = bestFeas;
+      } else if (!Number.isFinite(bestFeas)) {
+        best = isMin ? Math.min(best, v) : Math.max(best, v);
+      }
+      return best;
+    });
+    const minY = Math.min(...vals), maxY = Math.max(...vals);
+    const spanY = Math.max(maxY - minY, 1e-6);
+    const px = (i) => 46 + (i / Math.max(1, vals.length - 1)) * 356;
+    const py = (v) => 190 - ((v - minY) / spanY) * 165;
+    const pathD = vals.map((v, i) => `${i === 0 ? "M" : "L"}${px(i).toFixed(1)},${py(v).toFixed(1)}`).join(" ");
+    svg.innerHTML = `
+      <line x1="46" y1="25" x2="46" y2="190" stroke="var(--border)"/>
+      <line x1="46" y1="190" x2="402" y2="190" stroke="var(--border)"/>
+      <text x="41" y="30" text-anchor="end" fill="#7f90a6" font-size="10">${maxY.toFixed(2)}</text>
+      <text x="41" y="190" text-anchor="end" fill="#7f90a6" font-size="10">${minY.toFixed(2)}</text>
+      <text x="224" y="210" text-anchor="middle" fill="#7f90a6" font-size="10">Evaluations (${vals.length})</text>
+      <path d="${pathD}" fill="none" stroke="#3b82f6" stroke-width="2.2"/>
+    `;
+  }
+
+  function renderParetoSvg(evals, pareto, cfg) {
+    const svg = $("paretoSvg");
+    const objs = (cfg && cfg.objectives) || [];
+    if (!objs.length || objs.length < 2 || (!evals.length && !pareto.length)) {
+      svg.innerHTML = '<text x="210" y="110" text-anchor="middle" fill="#7f90a6" font-size="12">需至少 2 个目标以绘制 Pareto 前沿</text>';
+      return;
+    }
+    const o0 = objs[0].name, o1 = objs[1].name;
+    $("paretoTitle").textContent = `Pareto 前沿：${o0} vs ${o1}`;
+    const allPts = [...evals, ...pareto];
+    const xs = allPts.map((r) => Number(r.objectives?.[o0]?.actual_value ?? 0));
+    const ys = allPts.map((r) => Number(r.objectives?.[o1]?.actual_value ?? 0));
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+    const sx = Math.max(maxX - minX, 1e-6), sy = Math.max(maxY - minY, 1e-6);
+    const px = (v) => 48 + ((v - minX) / sx) * 352;
+    const py = (v) => 188 - ((v - minY) / sy) * 160;
+    const bgDots = evals.slice(-220).map((r) =>
+      `<circle cx="${px(r.objectives[o0].actual_value).toFixed(1)}" cy="${py(r.objectives[o1].actual_value).toFixed(1)}" r="2.5" fill="${r.feasible ? '#64748b' : '#ef4444'}" opacity="0.45"/>`
+    ).join("");
+    const pfDots = pareto.map((r) =>
+      `<circle cx="${px(r.objectives[o0].actual_value).toFixed(1)}" cy="${py(r.objectives[o1].actual_value).toFixed(1)}" r="4.2" fill="#22c55e" stroke="#0b0f14" stroke-width="1"/>`
+    ).join("");
+    svg.innerHTML = `
+      <line x1="48" y1="26" x2="48" y2="188" stroke="var(--border)"/>
+      <line x1="48" y1="188" x2="400" y2="188" stroke="var(--border)"/>
+      <text x="43" y="30" text-anchor="end" fill="#7f90a6" font-size="10">${maxY.toFixed(2)}</text>
+      <text x="43" y="188" text-anchor="end" fill="#7f90a6" font-size="10">${minY.toFixed(2)}</text>
+      <text x="48" y="208" fill="#7f90a6" font-size="10">${minX.toFixed(2)}</text>
+      <text x="400" y="208" text-anchor="end" fill="#7f90a6" font-size="10">${maxX.toFixed(2)}</text>
+      ${bgDots}${pfDots}
+    `;
+  }
+
+  function renderTable(targetEl, rows, cfg) {
+    if (!rows || !rows.length) { targetEl.innerHTML = '<div class="muted">暂无数据</div>'; return; }
+    const vNames = (cfg?.variables || []).map((v) => v.name);
+    const oNames = (cfg?.objectives || []).map((o) => o.name);
+    const head = `<tr><th>#</th><th>可行</th>${oNames.map((n) => `<th>${esc(n)}</th>`).join("")}${vNames.map((n) => `<th>${esc(n)}</th>`).join("")}</tr>`;
+    const body = rows.slice(0, 60).map((r) => `<tr><td>${r.index}</td><td>${r.feasible ? "✓" : "✗"}</td>${
+      oNames.map((n) => `<td>${esc(r.objectives?.[n]?.actual_value)}</td>`).join("")
+    }${vNames.map((n) => `<td>${esc(r.parameters?.[n])}</td>`).join("")}</tr>`).join("");
+    targetEl.innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+  }
+
+  async function refreshStatus() {
+    const st = await apiGet("/api/status");
+    const pill = $("runStatePill");
+    const map = { idle: "空闲", running: "寻优中…", completed: "已完成", stopped: "已停止", failed: "失败" };
+    pill.textContent = map[st.status] || st.status;
+    pill.className = "pill " + (st.status === "completed" ? "ok" : (st.status === "running" ? "beta" : ""));
+    $("kpiEval").textContent = `${st.current || 0} / ${st.total || 0}`;
+    $("kpiAlg").textContent = (st.algorithm_used || "—").toUpperCase();
+    $("kpiPareto").textContent = String((st.pareto || []).length);
+    $("kpiTime").textContent = `${Number(st.elapsed_sec || 0).toFixed(1)}s / ${st.cache_hits || 0}`;
+    $("progBar").style.width = `${st.total ? Math.min(100, Math.round((st.current / st.total) * 100)) : 0}%`;
+    $("errBanner").textContent = st.error || "";
+    $("startBtn").disabled = st.status === "running";
+    $("stopBtn").disabled = st.status !== "running";
+    if (st.recommendation) showRec(st.recommendation);
+    renderConvSvg(st.recent_evals || [], st.config);
+    renderParetoSvg(st.recent_evals || [], st.pareto || [], st.config);
+    renderTable($("tab-pareto"), st.pareto || [], st.config);
+    renderTable($("tab-evals"), [...(st.recent_evals || [])].reverse(), st.config);
+    if (st.status !== "running") {
+      clearPoll();
+      if (st.run_id && (st.status === "completed" || st.status === "stopped")) {
+        const res = await apiGet(`/api/results?run_id=${encodeURIComponent(st.run_id)}`).catch(() => null);
+        if (res && res.report_md) $("reportPre").textContent = res.report_md;
+        loadHistory();
+      }
+    }
+  }
+
+  function clearPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+  function startPoll() { clearPoll(); pollTimer = setInterval(() => { refreshStatus().catch(() => {}); }, 450); }
+  window.addEventListener("beforeunload", clearPoll);
+
+  function showRec(rec) {
+    const box = $("recBox");
+    box.style.display = "block";
+    box.innerHTML = `<strong>✨ 智能算法推荐：${esc(rec.recommended_name)}</strong>（评分 ${rec.score}，建议种群 ${rec.tuned_config.population_size} × ${rec.tuned_config.n_generations} 代）`
+      + `<ul>${(rec.reasons || []).map((r) => `<li>${esc(r)}</li>`).join("")}</ul>`
+      + `<div class="muted" style="margin-top:4px">备选：${(rec.alternatives || []).map((a) => `${esc(a.name)} (${a.score})`).join(" · ")}</div>`;
+  }
+
+  async function loadEnv() {
+    const env = await apiGet("/api/env");
+    const b = $("envBadge");
+    if (env.hfss_installed) {
+      b.className = "pill ok";
+      b.textContent = `HFSS ${env.latest_hfss_version} · ${env.pyaedt.available ? "PyAEDT" : "COM Script"}`;
+    } else {
+      b.className = "pill";
+      b.textContent = "未检出 HFSS（可用 Mock 演练）";
+    }
+    toast(`已探测：${env.available_backends.join(" / ")}`);
+  }
+
+  async function loadHistory() {
+    const d = await apiGet("/api/runs");
+    const wrap = $("tab-history");
+    if (!d.runs.length) { wrap.innerHTML = '<div class="muted">暂无历史记录</div>'; return; }
+    wrap.innerHTML = `<table><thead><tr><th>Run ID</th><th>状态</th><th>后端</th><th>算法</th><th>评估</th><th>Pareto</th><th>操作</th></tr></thead><tbody>${
+      d.runs.map((r) => `<tr><td><code>${esc(r.run_id)}</code></td><td>${esc(r.status)}</td><td>${esc(r.backend || "")}</td><td>${esc(r.algorithm_used || "")}</td><td>${r.evaluations ?? ""}</td><td>${r.pareto_count ?? ""}</td><td><button class="btn" data-rid="${esc(r.run_id)}" style="padding:2px 7px;font-size:11px">查看报告</button></td></tr>`).join("")
+    }</tbody></table>`;
+    wrap.querySelectorAll("button[data-rid]").forEach((btn) => {
+      btn.onclick = async () => {
+        const res = await apiGet(`/api/results?run_id=${encodeURIComponent(btn.dataset.rid)}`);
+        $("reportPre").textContent = res.report_md || "无报告内容";
+        renderTable($("tab-pareto"), res.pareto || [], res.config);
+        renderParetoSvg([], res.pareto || [], res.config);
+        switchTab("report");
+      };
+    });
+  }
+
+  function switchTab(name) {
+    activeTab = name;
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
+    ["pareto", "evals", "report", "history"].forEach((k) => { $("tab-" + k).style.display = (k === name ? "" : "none"); });
+    if (name === "history") loadHistory().catch(() => {});
+  }
+  document.querySelectorAll(".tab").forEach((t) => { t.onclick = () => switchTab(t.dataset.tab); });
+
+  $("themeBtn").onclick = () => {
+    const html = document.documentElement;
+    const nxt = html.dataset.theme === "dark" ? "light" : "dark";
+    html.dataset.theme = nxt;
+    $("themeBtn").textContent = nxt === "dark" ? "浅色" : "深色";
+  };
+  $("rescanBtn").onclick = () => loadEnv().catch((e) => toast(e.message));
+  $("tplSel").onchange = () => applyTemplate(templates.find((t) => t.id === $("tplSel").value));
+  $("inspectBtn").onclick = async () => {
+    try {
+      const r = await apiPost("/api/inspect", { project_path: $("projPathInp").value.trim() });
+      const d0 = r.designs?.[0];
+      if (d0) {
+        $("designInp").value = d0.name || "";
+        if (d0.setups?.[0]) {
+          $("setupInp").value = d0.setups[0].name || "Setup1";
+          $("sweepInp").value = d0.setups[0].sweeps?.[0]?.name || "";
+        }
+        const editable = (d0.variables || []).filter((v) => !v.is_expression && v.value !== null).slice(0, 6);
+        if (editable.length) {
+          $("varsJson").value = JSON.stringify(editable.map((v) => ({
+            name: v.name, bounds: [+(v.value * 0.85).toFixed(3), +(v.value * 1.15).toFixed(3)], unit: v.unit || "mm"
+          })), null, 2);
+        }
+      }
+      $("inspectOut").textContent = `✓ AEDT ${r.aedt_version || "?"} · ${r.design_count} 个设计 · 端口 ${d0?.excitations?.length || 0} 个 · 变量 ${d0?.variables?.length || 0} 个`;
+      toast("已免启动解析 .aedt 工程结构");
+    } catch (e) { $("inspectOut").textContent = "✗ " + e.message; }
+  };
+  $("recBtn").onclick = async () => {
+    try {
+      const rec = await apiPost("/api/recommend", buildConfig());
+      showRec(rec);
+      $("popInp").value = rec.tuned_config.population_size;
+      $("genInp").value = rec.tuned_config.n_generations;
+      toast(`推荐算法：${rec.recommended_name}`);
+    } catch (e) { toast(e.message); }
+  };
+  $("startBtn").onclick = async () => {
+    try {
+      await apiPost("/api/start", buildConfig());
+      toast("已启动寻优任务");
+      startPoll();
+      refreshStatus();
+    } catch (e) { toast(e.message); }
+  };
+  $("stopBtn").onclick = async () => {
+    try { const r = await apiPost("/api/stop", {}); toast(r.message); } catch (e) { toast(e.message); }
+  };
+
+  (async () => {
+    const tpls = await apiGet("/api/templates");
+    templates = tpls.templates || [];
+    templates.forEach((t) => $("tplSel").add(new Option(t.name_zh || t.name, t.id)));
+    if (templates[0]) applyTemplate(templates[0]);
+    await loadEnv().catch(() => {});
+    await refreshStatus().catch(() => {});
+    await loadHistory().catch(() => {});
+  })();
+})();
+</script>
+</body>
+</html>

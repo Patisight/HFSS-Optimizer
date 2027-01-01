@@ -1,183 +1,49 @@
-# HFSS-Python-Optimizer
+# HFSS-Optimizer v2.0.0-beta.1
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
+> **Kairoden Lab Optional Plugin** · Multi-Version HFSS Auto-Discovery · Zero-Training Pure-NumPy Optimization Suite · MCP + Offline Web Dashboard  
+> **License**: [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) (`SPDX-License-Identifier: LicenseRef-MITNC-1.0`)
 
-HFSS 天线自动化优化工具，集成多种优化算法（MOPSO、MOBO、NSGA-II）和代理模型（GPR、RF、GPflow SVGP），通过代理模型技术大幅减少仿真次数。
+A lightweight, reliability-hardened electromagnetic (EM) parameter optimization plugin built to work both **standalone** and as an **optional extension for Kairoden Lab** (AI agents orchestrate it directly over stdio MCP without coupling HFSS dependencies into Kairoden Lab core).
 
-## 📥 下载与安装
+## What's New in `v2.0.0-beta.1`
 
-### 从 GitHub 下载
+1. **Multi-Version HFSS Auto-Discovery & 3-Tier Backend (`hfss_opt/hfss_backend.py`)**:
+   - Auto-detects Ansys Electronics Desktop installations (`2019R1 → 2026R2`) via `HFSS_EXE_PATH`, `ANSYSEM_ROOT*`, `PATH`, Windows Registry, and standard OS paths.
+   - Zero import-time crashes: lazily chooses **`pyaedt`** (`ansys.aedt.core` ≥ 0.18 or legacy `pyaedt`), **`com_script`** (`ansysedt.exe -ng -RunScriptAndExit`, works **without** PyAEDT!), or **`mock_benchmark`** (instant offline EM proxy & ZDT benchmarks).
+   - Embeds HFSS 2023.1+ gRPC safeguards: immediate `save_project()` after `analyze()` and report-export row verification.
+2. **Zero-Launch `.aedt` Project Inspector (`hfss_opt/aedt_parser.py`)**:
+   - Extracts AEDT version, designs, setups, sweeps, ports, and design variables/units in ~5 ms without starting HFSS.
+3. **5 Built-In Pure-NumPy Optimizers + Smart Algorithm Selector (`hfss_opt/algorithms/`)**:
+   - No `pymoo`, `pycma`, `optuna`, or ML training bloat required: **MOPSO**, **NSGA-II**, **MOEA/D** (Tchebycheff / PBI), **CMA-ES** (pure-numpy), and **DE** (`rand/1` + `current-to-best/1`), all with Deb feasible-first constraint handling and LHS initialization.
+   - **`recommend_algorithm(spec)`**: Transparent rule-based scoring that returns the top algorithm, clear rationale, runner-ups, and tuned hyperparameters so AI agents can reason and pick intelligently.
+4. **Security & Reliability Hardening**:
+   - Replaced all `eval()` calls with an AST-whitelisted evaluator (`hfss_opt/safe_expr.py`) supporting dynamic formula bounds and cycle detection.
+   - Pure Python stdlib HTTP server (`127.0.0.1` loopback + Origin check, no CORS wildcard, no `FastAPI` / `loguru` / CDN dependencies).
+   - Run artifacts stored separately in `HFSS_OPT_HOME` / OS standard user-data directory (`runs/`), keeping the Git repository clean.
+5. **Kairoden Lab Plugin Manifest & MCP Server**:
+   - `kairoden_plugin.json` + `mcp_plugin.py` expose 10 tools: `hfss_probe_env`, `hfss_inspect_project`, `hfss_list_algorithms`, `hfss_recommend_algorithm`, `hfss_validate_config`, `hfss_list_templates`, `hfss_start_optimization`, `hfss_get_status`, `hfss_stop_optimization`, `hfss_get_results`.
+
+## Quick Start
 
 ```bash
-# 方式一：Git 克隆
-git clone https://github.com/Patisight/HFSS-Optimizer.git
-cd HFSS-Optimizer
-
-# 方式二：下载 ZIP 压缩包
-# 点击 GitHub 页面的 "Code" -> "Download ZIP"，解压后进入目录
-```
-
-### 安装依赖
-
-```bash
-# 直接安装依赖
+# Required: Python 3.10+ and numpy (scipy optional for QMC LHS)
 pip install -r requirements.txt
 
-# 推荐安装代理模型增强依赖（可选）
-pip install gpflow tensorflow
+# Launch offline Web dashboard on http://127.0.0.1:8790/
+python -u server.py --port 8790 --open
+
+# Run unit tests
+python -m unittest -v tests/test_hfss_opt_v2.py
 ```
 
-## 🚀 运行项目
+### Use as a Kairoden Lab Optional Plugin
+In Kairoden Lab → **Settings → Extension Plugins**, enter the path to this folder and click **Add Plugin**, then toggle **Enabled**. Kairoden Lab agents immediately gain access to the `hfss_*` MCP tools, and you can launch/stop the dashboard UI from the plugin card.
 
-### Windows 用户（推荐）
+## Built-In Case Templates
+- `patch_s11_gain` — Microstrip patch S11 + peak gain demo proxy
+- `dual_band_stacked_patch` — 3.5 / 5.0 GHz dual-band stacked patch 3-objective case template
+- `single_obj_matching` — Coupled continuous single-objective matching
+- `zdt1` / `zdt3` — Classic multi-objective benchmarks
 
-双击 `start.bat` 或直接运行：
-
-```bash
-python gui_pyqt6.py
-```
-
-### 命令行模式
-
-```bash
-python run.py --config user_config.json
-```
-
-### 配置项目
-
-编辑 `user_config.json` 或使用 GUI：
-
-```json
-{
-  "hfss": {
-    "project_path": "C:/path/to/project.aedt",
-    "design_name": "HFSSDesign1",
-    "setup_name": "Setup1",
-    "sweep_name": "Sweep"
-  },
-  "variables": [
-    {"name": "Wm", "bounds": [0.2, 1.5], "unit": "mm"},
-    {"name": "Lp", "bounds": [8.0, 14.0], "unit": "mm"}
-  ],
-  "objectives": [
-    {
-      "name": "S11",
-      "type": "S参数",
-      "freq_range": [5.7, 6.1],
-      "formula": "dB(S(1,1))",
-      "goal": -10.0,
-      "target": "minimize",
-      "weight": 1.0
-    },
-    {
-      "name": "Z11",
-      "type": "Z参数",
-      "freq_range": [5.7, 6.1],
-      "formula": "mag(Z(1,1))",
-      "goal": 50.0,
-      "target": "minimize",
-      "weight": 1.0
-    },
-    {
-      "name": "PeakGain",
-      "type": "peak_gain",
-      "freq": 5.9,
-      "goal": 7.5,
-      "target": "maximize",
-      "weight": 1.0
-    }
-  ],
-  "algorithm": {
-    "algorithm": "mopso",
-    "population_size": 20,
-    "n_generations": 30,
-    "use_surrogate": true,
-    "surrogate_type": "gpflow_svgp"
-  }
-}
-```
-
-## 🔄 更新项目
-
-### 从 GitHub 更新最新版本
-
-```bash
-# 如果是 Git 克隆的项目
-cd HFSS-Optimizer
-git pull origin main
-
-# 重新安装依赖（如果有更新）
-pip install -r requirements.txt --upgrade
-```
-
-## ✨ 功能特性
-
-- 🖥️ **GUI 界面** - PyQt6 现代化图形配置界面
-- 🚀 **多种算法** - MOPSO、MOBO、NSGA-II、Surrogate-NSGA-II
-- ⚙️ **代理加速** - GP/RF/GPflow SVGP 代理模型减少仿真次数
-- 📊 **实时可视化** - 优化进度图表自动生成
-- 💾 **历史复用** - 加载历史数据继续优化
-- 🔧 **公式目标** - 支持 `dB(S(1,1)) + max(dB(S(2,1)))` 等复杂表达式
-- 📡 **Z 参数支持** - 新增 Z 参数公式计算，如 `mag(Z(1,1))`、`re(Z(2,1))`
-
-## 📚 算法
-
-| 算法 | 描述 |
-|------|------|
-| MOPSO | 多目标粒子群优化 |
-| MOBO | 多目标贝叶斯优化 |
-| NSGA-II | 非支配排序遗传算法 |
-| Surrogate-NSGA-II | 代理模型辅助 NSGA-II |
-
-## 🤖 代理模型
-
-| 模型 | 特点 |
-|------|------|
-| GPflow SVGP | 稀疏变分高斯过程，推荐使用 |
-| GPR | 高斯过程回归 |
-| RF | 随机森林 |
-
-## 📁 项目结构
-
-```
-HFSS-Optimizer/
-├── run.py                 # CLI 入口
-├── gui.py / gui_pyqt6.py  # GUI 入口
-├── setup_env.py           # 环境配置
-├── user_config.json       # 用户配置
-├── core/                  # 核心模块
-│   ├── hfss_controller.py # HFSS 控制
-│   ├── evaluator.py       # 目标评估
-│   └── surrogate.py       # 代理模型
-├── algorithms/            # 优化算法
-├── utils/                 # 工具函数
-└── tests/                 # 测试文件
-```
-
-## 📝 依赖与兼容性
-
-### HFSS 版本要求
-
-| HFSS 版本 | 兼容性 |
-|----------|--------|
-| HFSS 2022 R1+ | ✅ 推荐 |
-| HFSS 2023 R1 | ✅ 已测试 |
-| HFSS 2024 R1+ | ✅ 兼容 |
-
-### Python 与 PyAEDT 版本
-
-| 依赖 | 版本要求 |
-|------|---------|
-| **Python** | 3.8 - 3.12 |
-| **PyAEDT** | >= 0.7.0 (推荐最新版 0.26.x) |
-
-### 其他依赖
-
-- NumPy, SciPy, scikit-learn
-- GPflow, TensorFlow (推荐，用于代理模型)
-- PyQt6
-
-## 📄 许可
-
-MIT
+## License
+Licensed under **MIT + NO CLAUDE License (MITNC-1.0)** (`LicenseRef-MITNC-1.0`). Excludes Anthropic, PBC and its affiliates, crawlers, tools, products, and services (including Claude and Claude Code).

@@ -1,0 +1,25 @@
+{
+  "id": "hfss-optimizer",
+  "name": "HFSS Optimizer",
+  "name_zh": "HFSS 参数寻优插件",
+  "version": "2.0.0-beta.1",
+  "description": "Optional Kairoden Lab EM optimization plugin: multi-version HFSS auto-discovery (2019R1-2026R2), zero-launch .aedt inspector, 5 pure-numpy algorithms (MOPSO/NSGA-II/MOEA-D/CMA-ES/DE) with smart selection, MCP tools, and offline Web dashboard.",
+  "license": "LicenseRef-MITNC-1.0",
+  "mcp_command": ["python", "-u", "mcp_plugin.py"],
+  "ui_command": ["python", "-u", "server.py", "--port", "8790"],
+  "ui_url": "http://127.0.0.1:8790/",
+  "health_url": "http://127.0.0.1:8790/api/health",
+  "default_port": 8790,
+  "tools": [
+    "hfss_probe_env",
+    "hfss_inspect_project",
+    "hfss_list_algorithms",
+    "hfss_recommend_algorithm",
+    "hfss_validate_config",
+    "hfss_list_templates",
+    "hfss_start_optimization",
+    "hfss_get_status",
+    "hfss_stop_optimization",
+    "hfss_get_results"
+  ]
+}

@@ -1,54 +1,22 @@
-# Python
+# Python & caches
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
+.pytest_cache/
 *.egg-info/
-.installed.cfg
-*.egg
+dist/
+build/
 
-# Virtual environments
-venv/
-ENV/
-env/
-.venv/
-
-# IDE
-.idea/
-.vscode/
-*.swp
-*.swo
-*~
-
-# Project specific
-optim_results/
+# Logs & local runtime artifacts
+logs/
 *.log
-batch.log
+runs/
+optim_results/
+user_config.json
+user_config.json.backup
+*.aedt.lock
 
-# User config (keep template)
-# user_config.json
-
-# Jupyter
-.ipynb_checkpoints/
-
-# OS
+# Editors / OS
+.vscode/
+.idea/
 .DS_Store
 Thumbs.db
-
-# Temporary files
-*.tmp
-*.temp
-*.bak
